@@ -8,10 +8,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { Menu, app, dialog, session } from "electron";
+import { Menu, Notification, app, dialog, session } from "electron";
 import { relayArgs } from "./cli.js";
-import { START_WAIT_MS, installIpc } from "./ipc.js";
+import { START_WAIT_MS, broadcast, installIpc } from "./ipc.js";
 import { log } from "./log.js";
+import type { MakeToast } from "./notify.js";
+import { Notifier, readNotifyEnabled } from "./notify.js";
 import { c4Home, cliPath, devUrl, preloadPath, rendererDir } from "./paths.js";
 import { ORIGIN, registerScheme, serveRenderer } from "./protocol.js";
 import { Sidecar } from "./sidecar.js";
@@ -58,6 +60,7 @@ function runWindow(): void {
   const dev = devUrl();
   const url = dev ?? `${ORIGIN}/index.html`;
   const windows = new Windows(core, { url, preload: preloadPath(), devtools: process.env.C4_DEVTOOLS === "1" });
+  let notifier: Notifier | null = null;
   let stopped = false;
   let quitting = false;
 
@@ -78,6 +81,7 @@ function runWindow(): void {
       return;
     }
     quitting = true;
+    notifier?.dispose();
     windows.closeAll();
     void core.stop().then(() => {
       stopped = true;
@@ -113,16 +117,45 @@ function runWindow(): void {
       callback(false);
     });
     session.defaultSession.setPermissionCheckHandler(() => false);
+    // a session that newly needs you raises an OS notification; a click brings this window forward
+    // and, for one session, selects it in every window
+    const make: MakeToast = (spec) => {
+      const toast = new Notification({ title: spec.title, body: spec.body });
+      return {
+        show: () => toast.show(),
+        onClick: (listener) => toast.on("click", listener),
+      };
+    };
+    notifier = new Notifier({
+      make,
+      supported: Notification.isSupported(),
+      onActivate: (id) => {
+        windows.focusMain();
+        if (id !== null) {
+          broadcast({ event: "shell", data: { kind: "select", id } });
+        }
+      },
+    });
+    core.on("event", (payload) => {
+      if (payload.event === "sessions") {
+        notifier?.observe(payload.data);
+      }
+    });
     serveRenderer(rendererDir());
-    installIpc(core, dev === null ? [ORIGIN] : [ORIGIN, dev], windows);
+    installIpc(core, dev === null ? [ORIGIN] : [ORIGIN, dev], windows, (doc) => {
+      notifier?.configure(readNotifyEnabled(doc));
+    });
     core.start();
     windows.openMain();
-    // the sidebar window of the last run comes back once the core can say where it was; the main
-    // window does not wait for that
+    // the sidebar window of the last run comes back once the core can say where it was, and the
+    // saved notification toggle takes effect; the main window does not wait for either
     windows.ready = core
       .whenRunning(START_WAIT_MS)
       .then(() => core.invoke("prefs_get", null))
-      .then((doc) => windows.restore(doc))
+      .then((doc) => {
+        notifier?.configure(readNotifyEnabled(doc));
+        windows.restore(doc);
+      })
       .catch((error: unknown) => {
         log("warn", "could not put the window layout back", { error: String(error) });
       });

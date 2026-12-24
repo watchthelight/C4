@@ -33,6 +33,13 @@ export function ingestText(report: IngestReport, now: number): string {
 export interface TopBar {
   el: HTMLElement;
   update(views: readonly SessionView[], about: About | null): void;
+  /** Reflect the notification toggle, when the bar was given one. */
+  setNotify(enabled: boolean): void;
+}
+
+export interface TopBarOptions {
+  /** When given, a toggle at the right end turns OS notifications on and off. */
+  onToggleNotify?(): void;
 }
 
 export interface Strip {
@@ -40,7 +47,7 @@ export interface Strip {
   update(snapshot: Snapshot | null, about: About | null, now: number): void;
 }
 
-export function createTopBar(): TopBar {
+export function createTopBar(options: TopBarOptions = {}): TopBar {
   const root = el("header", "topbar");
   const mark = el("span", "mark");
   mark.setAttribute("aria-hidden", "true");
@@ -48,6 +55,18 @@ export function createTopBar(): TopBar {
   const counts = el("span", "counts");
   const home = el("span", "home");
   root.append(mark, word, counts, home);
+
+  let notify: HTMLButtonElement | null = null;
+  const onToggle = options.onToggleNotify;
+  if (onToggle) {
+    notify = el("button", "notify", "notify");
+    notify.type = "button";
+    notify.addEventListener("click", () => {
+      onToggle();
+    });
+    root.append(notify);
+  }
+
   return {
     el: root,
     update(views, about) {
@@ -59,6 +78,17 @@ export function createTopBar(): TopBar {
       }
       counts.textContent = parts.join(", ");
       home.textContent = about ? about.home : "";
+    },
+    setNotify(enabled) {
+      if (notify === null) {
+        return;
+      }
+      notify.dataset.on = String(enabled);
+      const label = enabled
+        ? "notifications on, turn off (Ctrl+Shift+N)"
+        : "notifications off, turn on (Ctrl+Shift+N)";
+      notify.setAttribute("aria-label", label);
+      notify.title = label;
     },
   };
 }

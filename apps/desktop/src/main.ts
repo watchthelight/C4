@@ -21,6 +21,7 @@ import {
   clampWidth,
   createPrefsStore,
   readDetached,
+  readNotify,
   readSidebar,
   sidebarSection,
 } from "./prefs";
@@ -255,7 +256,15 @@ function run(render: (f: Frame) => void, store: PrefsStore): void {
 
 /** The main window: the top bar, the sidebar or its rail, the workspace, the strip. */
 function mountMain(saved: SidebarPrefs, store: PrefsStore, startDetached: boolean): { setPlacement(p: Placement): void } {
-  const topBar = createTopBar();
+  // the notification toggle: the main process fires the toasts, the window keeps the switch
+  let notify = readNotify(store.doc);
+  const topBar = createTopBar({ onToggleNotify: () => toggleNotify() });
+  topBar.setNotify(notify);
+  function toggleNotify(): void {
+    notify = !notify;
+    topBar.setNotify(notify);
+    store.set("notifications", { enabled: notify });
+  }
   const stars = createStarfield(root, starfieldOptions());
   let view: SidebarView = saved.view;
   let wanted = saved.width;
@@ -382,6 +391,8 @@ function mountMain(saved: SidebarPrefs, store: PrefsStore, startDetached: boolea
         break;
       case "prefs":
         sidebar.take(message.doc);
+        notify = readNotify(message.doc);
+        topBar.setNotify(notify);
         break;
       case "focus":
         if (placement === "attached") {
@@ -401,9 +412,9 @@ function mountMain(saved: SidebarPrefs, store: PrefsStore, startDetached: boolea
 
   // Ctrl+Shift+= (Cmd+Shift+= on macOS) walks the row density: compact, standard, expanded.
   // Ctrl+Shift+B folds the sidebar to its rail and opens it again, with focus following, or brings
-  // it back from its own window. Ctrl+Shift+O moves it out into its own window and back. `/`
-  // outside a text field focuses the filter box, opening the sidebar first if it is folded, or
-  // bringing its window up.
+  // it back from its own window. Ctrl+Shift+O moves it out into its own window and back.
+  // Ctrl+Shift+N turns OS notifications on and off. `/` outside a text field focuses the filter
+  // box, opening the sidebar first if it is folded, or bringing its window up.
   document.addEventListener("keydown", (event) => {
     if (chord(event)) {
       switch (event.code) {
@@ -426,6 +437,10 @@ function mountMain(saved: SidebarPrefs, store: PrefsStore, startDetached: boolea
         case "KeyO":
           event.preventDefault();
           void shell.sidebar(placement === "detached" ? "attach" : "detach");
+          break;
+        case "KeyN":
+          event.preventDefault();
+          toggleNotify();
           break;
         default:
           break;

@@ -79,8 +79,15 @@ export function broadcast(payload: CoreEvent, except?: number): void {
   }
 }
 
-/** Wire the channels to the core and the window controller. `origins` are the pages allowed to ask. */
-export function installIpc(core: Sidecar, origins: readonly string[], shell: Shell): void {
+/** Wire the channels to the core and the window controller. `origins` are the pages allowed to ask.
+ * `onPrefs`, when given, sees the whole document after every `prefs_set`, for what the main process
+ * keeps of it (the notification toggle). */
+export function installIpc(
+  core: Sidecar,
+  origins: readonly string[],
+  shell: Shell,
+  onPrefs?: (doc: unknown) => void,
+): void {
   ipcMain.handle(INVOKE, async (event: IpcMainInvokeEvent, method: unknown, params: unknown) => {
     if (!fromPage(event.senderFrame?.url, origins)) {
       throw new Error("the request did not come from the app's page");
@@ -94,6 +101,7 @@ export function installIpc(core: Sidecar, origins: readonly string[], shell: She
     // the other window keeps its sidebar from the same file: it is told what was written
     if (method === "prefs_set") {
       broadcast({ event: "shell", data: { kind: "prefs", doc: result } }, event.sender.id);
+      onPrefs?.(result);
     }
     return result;
   });

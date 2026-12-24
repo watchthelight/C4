@@ -142,6 +142,22 @@ test("the window runs the core from its resources and keeps the fold", async () 
 
     await page.keyboard.press("Control+Shift+KeyB");
     await expect(root).toHaveAttribute("data-sidebar", "rail");
+
+    // the notification toggle starts on and the chord turns it off; the write reaches the core
+    // after the store's short quiet, so poll the file while the window is still up
+    const notify = page.locator(".topbar .notify");
+    await expect(notify).toHaveAttribute("data-on", "true");
+    await page.keyboard.press("Control+Shift+KeyN");
+    await expect(notify).toHaveAttribute("data-on", "false");
+    await expect
+      .poll(() => {
+        try {
+          return readPrefs<{ notifications?: { enabled?: boolean } }>(home).notifications?.enabled;
+        } catch {
+          return undefined;
+        }
+      })
+      .toBe(false);
   } finally {
     await app.close();
   }

@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { createMock } from "../src/bridge/mock";
 import type { IngestReport } from "../src/bridge/types";
-import { createStrip, ingestText } from "../src/chrome";
+import { createStrip, createTopBar, ingestText } from "../src/chrome";
 
 const NOW = Date.UTC(2026, 9, 25, 12, 0, 0);
 
@@ -86,5 +86,33 @@ describe("status strip", () => {
     expect(strip.el.textContent).toContain(
       "prefs: /home/example/.c4/prefs.json holds a JSON array where an object was expected",
     );
+  });
+});
+
+describe("top bar notification toggle", () => {
+  it("has no toggle without the option", () => {
+    const bar = createTopBar();
+    expect(bar.el.querySelector("button.notify")).toBeNull();
+    // setNotify is a no-op then, not a throw
+    bar.setNotify(true);
+  });
+
+  it("shows the toggle, reflects its state in the label, and reports a click", () => {
+    let clicks = 0;
+    const bar = createTopBar({ onToggleNotify: () => (clicks += 1) });
+    const button = bar.el.querySelector<HTMLButtonElement>("button.notify");
+    expect(button).not.toBeNull();
+    expect(button?.textContent).toBe("notify");
+
+    bar.setNotify(true);
+    expect(button?.dataset.on).toBe("true");
+    expect(button?.getAttribute("aria-label")).toBe("notifications on, turn off (Ctrl+Shift+N)");
+
+    bar.setNotify(false);
+    expect(button?.dataset.on).toBe("false");
+    expect(button?.getAttribute("aria-label")).toBe("notifications off, turn on (Ctrl+Shift+N)");
+
+    button?.click();
+    expect(clicks).toBe(1);
   });
 });

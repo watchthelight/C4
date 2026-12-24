@@ -150,6 +150,37 @@
   white-space: nowrap;
 }
 
+/* The notification toggle at the right end: an 11px uppercase chip, sage when on and mute when off.
+   The state is in its label and title, never in its color alone. */
+
+.topbar .notify {
+  flex: 0 0 auto;
+  margin-left: var(--s-4);
+  padding: 2px var(--s-3);
+  border: 1px solid var(--faint);
+  background: transparent;
+  color: var(--mute);
+  font-family: var(--display);
+  font-size: var(--fs-11);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  cursor: default;
+}
+
+.topbar .notify[data-on="true"] {
+  border-color: var(--sage-deep);
+  color: var(--sage);
+}
+
+.topbar .notify:hover {
+  border-color: var(--dim);
+}
+
+.topbar .notify:focus-visible {
+  outline: 1px solid var(--sage-hi);
+  outline-offset: 2px;
+}
+
 /* sidebar */
 
 .sidebar {

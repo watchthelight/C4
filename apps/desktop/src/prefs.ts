@@ -92,6 +92,12 @@ export function readDetached(doc: unknown): boolean {
   return w.detached === true;
 }
 
+/** True when the `notifications` section of `doc` leaves OS notifications on; on is the default. */
+export function readNotify(doc: unknown): boolean {
+  const n = isRecord(doc) && isRecord(doc.notifications) ? doc.notifications : {};
+  return n.enabled !== false;
+}
+
 /** The section as the file holds it: snake_case keys, the sets as arrays. */
 export function sidebarSection(prefs: SidebarPrefs): Record<string, unknown> {
   return {

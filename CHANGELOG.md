@@ -151,6 +151,13 @@ stay at 0.y.z while the interfaces settle.
   when it was open at the last close; its placement and bounds go to the `windows` section of
   `prefs.json`, which the main process writes (`apps/desktop/electron/windows.ts`,
   `apps/desktop/electron/bounds.ts`, `apps/desktop/src/shell.ts`).
+- OS notifications. When a session the window already knew about newly needs you (waiting for
+  permission, waiting for input, or failed), the main process raises a notification; several within
+  two seconds become one line naming the count and the first few. A click brings the window forward
+  and, for a single session, selects it. The first pass only seeds the set already waiting, so
+  opening the app to sessions that are already waiting is quiet. A toggle in the top bar, or
+  Ctrl+Shift+N, turns them off and on; the switch is kept in the `notifications` section of
+  `prefs.json` (`apps/desktop/electron/notify.ts`).
 - `c4-cli serve`, the window's core as a child process. A shell starts it with pipes on stdin and
   stdout and talks JSON lines: a request `{"id", "method", "params"}` on stdin gets `{"id", "ok"}`
   or `{"id", "error"}` back with the same id, and every refresh pass and every batch the ingest
